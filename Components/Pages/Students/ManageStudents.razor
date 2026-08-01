@@ -1,0 +1,153 @@
+﻿@page "/students"
+@rendermode InteractiveServer
+@using StudentsWebApp.Models
+@using StudentsWebApp.Services
+@inject StudentService StudentService
+
+<PageTitle>Manage Students</PageTitle>
+
+<h1>Manage Students</h1>
+
+<h3>@(editingStudent == null ? "Add New Student" : $"Editing: {editingStudent.FirstName} {editingStudent.LastName}")</h3>
+
+<EditForm Model="formStudent" OnValidSubmit="HandleSave" FormName="StudentForm">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label for="firstName" class="form-label">First Name:</label>
+        <InputText id="firstName" @bind-Value="formStudent.FirstName" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label for="lastName" class="form-label">Last Name:</label>
+        <InputText id="lastName" @bind-Value="formStudent.LastName" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label for="email" class="form-label">Email:</label>
+        <InputText id="email" @bind-Value="formStudent.Email" class="form-control" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+        @(editingStudent == null ? "Add Student" : "Save Changes")
+    </button>
+    @if (editingStudent != null)
+    {
+        <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+    }
+</EditForm>
+
+<hr />
+
+<h3>Search Students</h3>
+<div class="mb-3" style="max-width: 400px;">
+    <input type="search" class="form-control" placeholder="Search by ID or last name..."
+           @bind="searchTerm" @bind:event="oninput" @bind:after="HandleSearch" />
+</div>
+
+@if (students == null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (!students.Any())
+{
+    <p><em>No students found.</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Email</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var student in students)
+            {
+                <tr>
+                    <td>@student.Id</td>
+                    <td>@student.FirstName</td>
+                    <td>@student.LastName</td>
+                    <td>@student.Email</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary me-1" @onclick="() => StartEdit(student)">
+                            Edit
+                        </button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => HandleDelete(student.Id)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Student>? students;
+    private Student formStudent = new();
+    private Student? editingStudent;
+    private string? searchTerm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStudents();
+    }
+
+    private async Task LoadStudents()
+    {
+        students = await StudentService.SearchStudentsAsync(searchTerm);
+    }
+
+    private void StartEdit(Student student)
+    {
+        editingStudent = student;
+        // Copy values into a separate object so the grid doesn't show
+        // live edits before Save is clicked.
+        formStudent = new Student
+        {
+            Id = student.Id,
+            FirstName = student.FirstName,
+            LastName = student.LastName,
+            Email = student.Email
+        };
+    }
+
+    private void CancelEdit()
+    {
+        editingStudent = null;
+        formStudent = new Student();
+    }
+
+    private async Task HandleSave()
+    {
+        if (editingStudent == null)
+        {
+            await StudentService.AddStudentAsync(formStudent);
+        }
+        else
+        {
+            await StudentService.UpdateStudentAsync(formStudent);
+            editingStudent = null;
+        }
+
+        formStudent = new Student();
+        await LoadStudents();
+    }
+
+    private async Task HandleDelete(int id)
+    {
+        await StudentService.DeleteStudentAsync(id);
+        await LoadStudents();
+    }
+
+    private async Task HandleSearch()
+    {
+        await LoadStudents();
+    }
+}

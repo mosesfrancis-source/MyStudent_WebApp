@@ -1,0 +1,104 @@
+﻿@page "/courses"
+@rendermode InteractiveServer
+@using StudentsWebApp.Models
+@using StudentsWebApp.Services
+@inject CourseService CourseService
+
+<PageTitle>Manage Courses</PageTitle>
+
+<h1>Manage Courses</h1>
+
+<h3>Add New Course</h3>
+<EditForm Model="newCourse" OnValidSubmit="HandleAddCourse" FormName="AddCourseForm">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label for="courseName" class="form-label">Course Name:</label>
+        <InputText id="courseName" @bind-Value="newCourse.CourseName" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label for="courseNumber" class="form-label">Course Number:</label>
+        <InputText id="courseNumber" @bind-Value="newCourse.CourseNumber" class="form-control" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Add Course</button>
+</EditForm>
+
+<hr />
+
+<h3>Search Courses</h3>
+<div class="mb-3" style="max-width: 400px;">
+    <input type="search" class="form-control" placeholder="Search by course name..."
+           @bind="searchTerm" @bind:event="oninput" @bind:after="HandleSearch" />
+</div>
+
+@if (courses == null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (!courses.Any())
+{
+    <p><em>No courses found.</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Course Name</th>
+                <th>Course Number</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var course in courses)
+            {
+                <tr>
+                    <td>@course.CourseName</td>
+                    <td>@course.CourseNumber</td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" @onclick="() => HandleDeleteCourse(course.Id)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Course>? courses;
+    private Course newCourse = new();
+    private string? searchTerm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCourses();
+    }
+
+    private async Task LoadCourses()
+    {
+        courses = await CourseService.SearchCoursesByNameAsync(searchTerm);
+    }
+
+    private async Task HandleAddCourse()
+    {
+        await CourseService.AddCourseAsync(newCourse);
+        newCourse = new Course();
+        await LoadCourses();
+    }
+
+    private async Task HandleDeleteCourse(int id)
+    {
+        await CourseService.DeleteCourseAsync(id);
+        await LoadCourses();
+    }
+
+    private async Task HandleSearch()
+    {
+        await LoadCourses();
+    }
+}

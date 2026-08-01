@@ -1,0 +1,120 @@
+﻿@page "/enrollments"
+@rendermode InteractiveServer
+@using StudentsWebApp.Models
+@using StudentsWebApp.Services
+@inject EnrollmentService EnrollmentService
+@inject StudentService StudentService
+@inject CourseService CourseService
+
+<PageTitle>Enrollments</PageTitle>
+
+<h1>Enrollments</h1>
+
+<h3>Enroll a Student</h3>
+<EditForm Model="newEnrollment" OnValidSubmit="HandleEnroll" FormName="EnrollForm">
+    <div class="row g-2 align-items-end" style="max-width: 700px;">
+        <div class="col">
+            <label class="form-label">Student:</label>
+            <select class="form-select" @bind="newEnrollment.StudentId">
+                <option value="0">-- Select a student --</option>
+                @if (allStudents != null)
+                {
+                    @foreach (var s in allStudents)
+                    {
+                        <option value="@s.Id">@s.FirstName @s.LastName</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col">
+            <label class="form-label">Course:</label>
+            <select class="form-select" @bind="newEnrollment.CourseId">
+                <option value="0">-- Select a course --</option>
+                @if (allCourses != null)
+                {
+                    @foreach (var c in allCourses)
+                    {
+                        <option value="@c.Id">@c.CourseNumber - @c.CourseName</option>
+                    }
+                }
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary">Enroll</button>
+        </div>
+    </div>
+</EditForm>
+
+<hr />
+
+<h3>Enrollments by Course</h3>
+
+@if (groupedEnrollments == null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (!groupedEnrollments.Any())
+{
+    <p><em>No enrollments yet.</em></p>
+}
+else
+{
+    @foreach (var group in groupedEnrollments)
+    {
+        var courseName = group.First().Course?.CourseName ?? "Unknown Course";
+
+        <div class="mb-4">
+            <h4>@group.Key &mdash; @courseName</h4>
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Enrollment Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var enrollment in group)
+                    {
+                        <tr>
+                            <td>@enrollment.Student?.FirstName @enrollment.Student?.LastName</td>
+                            <td>@enrollment.EnrollmentDate.ToString("d")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private List<IGrouping<string, Enrollment>>? groupedEnrollments;
+    private List<Student>? allStudents;
+    private List<Course>? allCourses;
+    private Enrollment newEnrollment = new() { EnrollmentDate = DateOnly.FromDateTime(DateTime.Today) };
+
+    protected override async Task OnInitializedAsync()
+    {
+        allStudents = await StudentService.GetAllStudentsAsync();
+        allCourses = await CourseService.GetAllCoursesAsync();
+        await LoadEnrollments();
+    }
+
+    private async Task LoadEnrollments()
+    {
+        groupedEnrollments = await EnrollmentService.GetEnrollmentsGroupedByCourseAsync();
+    }
+
+    private async Task HandleEnroll()
+    {
+        if (newEnrollment.StudentId == 0 || newEnrollment.CourseId == 0)
+        {
+            return;
+        }
+
+        newEnrollment.EnrollmentDate = DateOnly.FromDateTime(DateTime.Today);
+        await EnrollmentService.AddEnrollmentAsync(newEnrollment);
+
+        newEnrollment = new Enrollment { EnrollmentDate = DateOnly.FromDateTime(DateTime.Today) };
+        await LoadEnrollments();
+    }
+}

@@ -1,0 +1,20 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace StudentsWebApp.Models;
+
+public class Enrollment
+{
+    public int Id { get; set; }
+
+    [Required]
+    public int StudentId { get; set; }
+
+    [Required]
+    public int CourseId { get; set; }
+
+    public DateOnly EnrollmentDate { get; set; }
+
+    // Navigation properties
+    public Student? Student { get; set; }
+    public Course? Course { get; set; }
+}
